@@ -1,9 +1,10 @@
 import { Component, ChangeDetectionStrategy, signal } from '@angular/core';
 import { RouterModule } from '@angular/router';
+import { RegisterComponent } from '../../../../features/auth/register/register.component';
 
 @Component({
   selector: 'app-header',
-  imports: [RouterModule],
+  imports: [RouterModule, RegisterComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:click)': 'closeMenu()',
@@ -100,19 +101,62 @@ import { RouterModule } from '@angular/router';
           </ul>
         </nav>
         <nav class="account-navigation" aria-label="Account">
-          <a href="#" class="account-link hover:text-blue-300">Log in</a>
-          <a
-            href="#"
-            class="account-link border-2 border-white rounded-md hover:border-blue-400 hover:bg-white/10 hover:text-blue-300"
-            >Sign up</a
-          >
+          <button
+            type="button"
+            (click)="toggleRegister()"
+            [attr.aria-expanded]="showRegister()"
+            aria-controls="register-panel"
+            class="account-link border-2 border-white rounded-md hover:border-blue-400 hover:bg-white/10 hover:text-blue-300">
+            Sign In
+          </button>
+          @if (showRegister()) {
+            <app-register id="register-panel" />
+          }
         </nav>
       </div>
     </header>
   `,
+  styles: `
+    header {
+      position: relative;
+    }
+
+    app-register {
+      position: absolute;
+      top: 100%;
+      right: 0;
+      z-index: 20;
+      width: min(432px, calc(100vw - 32px));
+      max-height: calc(100dvh - 100px);
+      overflow-y: auto;
+      border-radius: 18px;
+      box-shadow: 0 20px 50px rgb(15 23 42 / 25%);
+      animation: register-appear 180ms ease-out;
+    }
+
+    .account-link:focus-visible {
+      outline: 2px solid #60a5fa;
+      outline-offset: 3px;
+    }
+
+    @keyframes register-appear {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      app-register { animation: none; }
+    }
+  `,
 })
 export class HeaderComponent {
   readonly activeMenu = signal<string | null>(null);
+  readonly showRegister = signal(false);
+
+  toggleRegister(): void {
+    this.showRegister.update(isOpen => !isOpen);
+    this.closeMenu();
+  }
 
   toggleMenu(menu: string, event: Event): void {
     event.stopPropagation();
