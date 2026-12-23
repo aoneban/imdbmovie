@@ -1,7 +1,6 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { environment } from '../../environments/environment';
 import { VideoResponse } from '../interfaces/interface';
 
 @Injectable({
@@ -11,14 +10,8 @@ export class TrailerMovieService {
   constructor(private http: HttpClient) {}
 
   getTrailersVideo(LinkOne: string, LinkTwo: string, id: number): Observable<VideoResponse> {
-    const headers = new HttpHeaders({
-      Authorization: `Bearer ${environment.apiKey}`,
-      Accept: 'application/json',
-    });
     return this.http.get<VideoResponse>(
-      `${LinkOne}${id}${LinkTwo}`,
-      { headers }
-    );
+      `${LinkOne}${id}${LinkTwo}`);
   }
 
 }

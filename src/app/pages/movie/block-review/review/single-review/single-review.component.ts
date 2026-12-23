@@ -70,10 +70,10 @@ export class SingleReviewComponent implements OnInit {
   rating: number | string | undefined;
   opinion: string = '';
   startUrl = 'https://image.tmdb.org/t/p/w500';
-  apiMovie = 'https://api.themoviedb.org/3/movie/';
+  apiMovie = '/api/tmdb/movie/';
   apiReviewEnd = '/reviews?language=en-US&page=1';
   apiUrlEnd = '?language=en-US';
-  apiTv = 'https://api.themoviedb.org/3/tv/';
+  apiTv = '/api/tmdb/tv/';
   type: string | null;
   movieData: SingleMovie | undefined;
 

@@ -19,8 +19,8 @@ import { IntersectionObserverDirective } from '../../directives/intersection-obs
     <app-popular
       [config]="{
         link: [
-          'https://api.themoviedb.org/3/trending/all/day?language=en-US',
-          'https://api.themoviedb.org/3/trending/all/week?language=en-US',
+          '/api/tmdb/trending/all/day?language=en-US',
+          '/api/tmdb/trending/all/week?language=en-US',
         ],
         type: ['Top Today', 'Top Week'],
         title: 'Trending',
@@ -79,10 +79,10 @@ export class MainPageComponent {
     const componentRef = this.popularVcr.createComponent(PopularComponent);
     componentRef.setInput('config', {
       link: [
-        'https://api.themoviedb.org/3/trending/all/day?language=en-US',
-        'https://api.themoviedb.org/3/trending/tv/day?language=en-US',
-        'https://api.themoviedb.org/3/movie/top_rated?language=en-US',
-        'https://api.themoviedb.org/3/movie/upcoming?language=en-US',
+        '/api/tmdb/trending/all/day?language=en-US',
+        '/api/tmdb/trending/tv/day?language=en-US',
+        '/api/tmdb/movie/top_rated?language=en-US',
+        '/api/tmdb/movie/upcoming?language=en-US',
       ],
       type: ['Popular', 'Now', 'Top Rated', 'Upcoming'],
       title: "What's Popular",
@@ -101,8 +101,8 @@ export class MainPageComponent {
     const componentRef = this.popularVcr2.createComponent(PopularComponent);
     componentRef.setInput('config', {
       link: [
-        'https://api.themoviedb.org/3/tv/airing_today',
-        'https://api.themoviedb.org/3/tv/on_the_air',
+        '/api/tmdb/tv/airing_today',
+        '/api/tmdb/tv/on_the_air',
       ],
       type: ['Airing', 'Tv'],
       title: 'Free to watch',

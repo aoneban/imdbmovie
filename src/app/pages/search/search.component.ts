@@ -121,9 +121,9 @@ import { PersonsComponent } from './persons/persons.component';
   styles: ``,
 })
 export class SearchComponent {
-  apiUrl3 = 'https://api.themoviedb.org/3/search/person?query=';
-  apiUrl0 = 'https://api.themoviedb.org/3/search/tv?query=';
-  apiUrl1 = 'https://api.themoviedb.org/3/search/movie?query=';
+  apiUrl3 = '/api/tmdb/search/person?query=';
+  apiUrl0 = '/api/tmdb/search/tv?query=';
+  apiUrl1 = '/api/tmdb/search/movie?query=';
   apiUrl2 = '&include_adult=false&language=en-US&page=';
   startUrl = 'https://image.tmdb.org/t/p/w200';
   fromInput: string | undefined;

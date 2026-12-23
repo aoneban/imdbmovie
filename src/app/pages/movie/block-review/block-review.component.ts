@@ -1,3 +1,4 @@
+import { CinemaReviewsComponent } from './cinema-reviews.component';
 import { Component, input, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -6,7 +7,7 @@ import { Movie, ReviewItem, SingleMovie } from '../../../interfaces/interface';
 
 @Component({
   selector: 'app-review-block',
-  imports: [CommonModule, RouterLink, SimilarMoviesComponent],
+  imports: [CommonModule, RouterLink, SimilarMoviesComponent, CinemaReviewsComponent],
   template: `
     <div>
       <div
@@ -19,6 +20,9 @@ import { Movie, ReviewItem, SingleMovie } from '../../../interfaces/interface';
           >Read all reviews</a
         >
       </div>
+      @if (route.snapshot.url[0]?.path === 'movie') {
+        <app-cinema-reviews />
+      }
       <div class="max-w-screen-xl mx-auto px-4 sm:px-6 lg:px-8">
         <h3 class="text-2xl font-semibold text-gray-900 mt-6">Similar</h3>
 
