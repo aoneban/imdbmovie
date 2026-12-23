@@ -12,7 +12,7 @@ Angular Cinema is a personal frontend project for exploring films, TV series, an
 - Follow a title to its overview, cast, and TMDB reviews. Detail pages support direct navigation and refresh.
 - Explore the Popular, Streaming, On TV and In Theatres trailer categories. Open a YouTube trailer in an accessible dialog.
 - Open the popular people list and use **Load more** to fetch the next page.
-- On the live demo, use registration and sign-in, and add your own movie reviews and ratings.
+- On the live demo, use registration and sign-in, and add your own reviews and ratings for movies and TV series.
 
 One paginated catalogue component serves eight categories through Angular route data. The frontend uses Angular 19, TypeScript, RxJS, Signals, Angular Router, and Tailwind CSS/SCSS.
 

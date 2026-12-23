@@ -13,6 +13,7 @@ import {
   platformBrowserDynamicTesting,
 } from '@angular/platform-browser-dynamic/testing';
 import { DOCUMENT } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
 
@@ -34,6 +35,8 @@ try {
         "export { PagePersonsComponent } from './src/app/pages/page-persons/page-persons.component';",
         "export { PopPersonService } from './src/app/services/popperson.service';",
         "export { TrailersComponent } from './src/app/pages/main/shared/trailers/trailers.component';",
+        "export { CinemaReviewsComponent } from './src/app/pages/movie/block-review/cinema-reviews.component';",
+        "export { SessionState } from './src/app/features/auth/session-state';",
       ].join('\n'),
       resolveDir: process.cwd(),
       loader: 'ts',
@@ -643,6 +646,58 @@ try {
     assert.equal(state.component.trailerMessage(), '');
     assert.equal(state.dialog.open, false);
   });
+
+  for (const initialType of ['movie', 'tv']) {
+    await test(initialType + ' community review operations use the correct media route', t => {
+      TestBed.resetTestingModule();
+      const url = new BehaviorSubject([{ path: initialType }, { path: '42' }]);
+      const calls = [];
+      const reviewPage = { reviews: [], page: 1, pages: 1, hasOwnReview: false };
+      const http = {
+        get(path) { calls.push(['GET', path]); return of(path.endsWith('/rating') ? { score: 0 } : reviewPage); },
+        post(path, body) { calls.push(['POST', path, body]); return of({ id: 1 }); },
+        patch(path, body) { calls.push(['PATCH', path, body]); return of(null); },
+        put(path, body) { calls.push(['PUT', path, body]); return of({ score: body.score }); },
+        delete(path) { calls.push(['DELETE', path]); return of({ score: null }); },
+      };
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: DOCUMENT, useValue: { body: {}, defaultView: null } },
+          { provide: TestComponentRenderer, useValue: { removeAllRootElements() {} } },
+          { provide: ActivatedRoute, useValue: { url } },
+          { provide: HttpClient, useValue: http },
+        ],
+      });
+      const session = TestBed.inject(app.SessionState);
+      session.email.set('test@example.invalid');
+      const component = TestBed.runInInjectionContext(() => new app.CinemaReviewsComponent());
+      const subscription = component.reviews$.subscribe();
+      t.after(() => { subscription.unsubscribe(); TestBed.resetTestingModule(); });
+      TestBed.flushEffects();
+      const exercise = type => {
+        const base = '/api/' + (type === 'movie' ? 'movies' : 'tv') + '/42';
+        assert.ok(calls.some(([method, path]) => method === 'GET' && path === base + '/reviews'));
+        assert.ok(calls.some(([method, path]) => method === 'GET' && path === base + '/rating'));
+        component.draft.set('Example review');
+        component.publish();
+        component.change(1, 'Edited review');
+        component.rate(7);
+        component.rate(null);
+        assert.ok(calls.some(([method, path]) => method === 'POST' && path === base + '/reviews'));
+        assert.ok(calls.some(([method, path]) => method === 'PATCH' && path === base + '/reviews/1'));
+        assert.ok(calls.some(([method, path]) => method === 'PUT' && path === base + '/rating'));
+        assert.ok(calls.some(([method, path]) => method === 'DELETE' && path === base + '/rating'));
+        assert.equal(component.titleLabel(), type === 'tv' ? 'series' : 'movie');
+      };
+      exercise(initialType);
+      calls.length = 0;
+      const next = initialType === 'movie' ? 'tv' : 'movie';
+      url.next([{ path: next }, { path: '42' }]);
+      TestBed.flushEffects();
+      exercise(next);
+      assert.ok(calls.every(([, path]) => path.startsWith('/api/' + (next === 'movie' ? 'movies' : 'tv') + '/42/')));
+    });
+  }
 
   TestBed.resetTestingModule();
 } finally {

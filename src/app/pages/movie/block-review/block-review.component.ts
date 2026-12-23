@@ -20,7 +20,7 @@ import { Movie, ReviewItem, SingleMovie } from '../../../interfaces/interface';
           >Read all reviews</a
         >
       </div>
-      @if (route.snapshot.url[0]?.path === 'movie') {
+      @if (route.snapshot.url[0]?.path === 'movie' || route.snapshot.url[0]?.path === 'tv') {
         <app-cinema-reviews />
       }
       <div class="max-w-screen-xl mx-auto px-4 sm:px-6 lg:px-8">
