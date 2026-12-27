@@ -1,6 +1,6 @@
 # Angular Cinema
 
-Angular Cinema is a personal frontend project for exploring films, TV series, and people using The Movie Database (TMDB).
+Angular Cinema is a personal Angular application for exploring films, TV series, and people using The Movie Database (TMDB), with an integrated serverless backend.
 
 **[Try the live demo](https://allscreen.netlify.app/main)** · [Open a film directly](https://allscreen.netlify.app/movie/1003596)
 
@@ -18,7 +18,11 @@ One paginated catalogue component serves eight categories through Angular route 
 
 ## Architecture
 
-This repository contains the frontend only. Angular calls the application's same-origin `/api` endpoints. The deployed demo uses a separately hosted API backed by Cloudflare Workers and D1. TMDB credentials stay on the server. Backend source, deployment configuration and secrets are not included in this repository.
+**Data flow:** Angular → same-origin REST API → Cloudflare Worker → D1 (SQL) / TMDB.
+
+As part of this personal project, I worked on the serverless backend using TypeScript, Cloudflare Workers and D1, with AI-assisted development. The backend provides REST endpoints, authentication, and persistent user reviews and ratings for movies and TV series. The Worker also proxies TMDB requests server-side, keeping the API credentials out of the browser.
+
+This repository contains the frontend only. The deployed demo uses the separately hosted API; its backend source, deployment configuration and secrets remain private.
 
 ## Run the frontend locally
 
