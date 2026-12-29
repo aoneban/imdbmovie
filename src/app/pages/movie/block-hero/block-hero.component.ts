@@ -1,12 +1,14 @@
 import { Component, input, Input, output } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import { CommonModule } from '@angular/common';
+import { DetailsTrailerComponent } from '../../../features/trailers/details-trailer.component';
+import { TrailerMediaIdentity } from '../../../features/trailers/trailer-media-identity';
 import { RatingComponent } from './rating/rating.component';
 import { CrewMember, Genre, SingleMovie } from '../../../interfaces/interface';
 
 @Component({
   selector: 'app-hero-block',
-  imports: [RouterModule, CommonModule, RatingComponent],
+  imports: [RouterModule, CommonModule, RatingComponent, DetailsTrailerComponent],
   template: `
     <div class="inner__content new__index">
       <div
@@ -61,7 +63,9 @@ import { CrewMember, Genre, SingleMovie } from '../../../interfaces/interface';
             </h3>
 
             <div>
-              <a href="#" class="underline">Play trailer</a>
+              <app-details-trailer
+                [identity]="trailerIdentity()"
+                [title]="movieData()?.title || movieData()?.name || 'Untitled'" />
             </div>
 
             <h4 class="text-xl text-white-900 mb-2 mt-2">Overview</h4>
@@ -92,6 +96,7 @@ import { CrewMember, Genre, SingleMovie } from '../../../interfaces/interface';
   styles: ``,
 })
 export class HeroBlockComponent {
+  trailerIdentity = input<TrailerMediaIdentity | null>(null);
   movieData = input<SingleMovie | undefined>();
   backgroundImage = input();
   movieCrew = input<CrewMember[] | undefined>(undefined);

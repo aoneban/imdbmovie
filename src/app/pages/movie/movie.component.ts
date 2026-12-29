@@ -21,8 +21,20 @@ import {
 import { NavbarComponent } from '../main/shared/navbar/navbar.component';
 import { RouterModule } from '@angular/router';
 import { TMDB } from '../../config/tmdb.config';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { map } from 'rxjs';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import {
+  catchError,
+  distinctUntilChanged,
+  EMPTY,
+  map,
+  shareReplay,
+  switchMap,
+} from 'rxjs';
+import {
+  createTrailerMediaIdentity,
+  TrailerMediaIdentity,
+  trailerMediaIdentityKey,
+} from '../../features/trailers/trailer-media-identity';
 import { HeroBlockComponent } from './block-hero/block-hero.component';
 import { MainBlockComponent } from './block-main/block-main.component';
 import { ReviewBlockComponent } from './block-review/block-review.component';
@@ -54,6 +66,7 @@ import { MovieStoreService } from '../../services/movie-store.service';
           <section>
             <app-hero-block
               [movieData]="movieData()"
+              [trailerIdentity]="trailerIdentity()"
               [movieCrew]="movieCrew()"
               [url]="startUrl"
               [backgroundImage]="backgroundImage()"
@@ -102,28 +115,70 @@ export class MovieComponent {
   movieAllTeam = signal<MovieCast | undefined>(undefined);
   dataReviewResponse = signal<ReviewsResponse | undefined>(undefined);
   loadedImages = signal<Set<number>>(new Set());
-  movieId = toSignal(
-    this.route.paramMap.pipe(map(params => Number(params.get('id'))))
+  private readonly identityChanges = this.route.url.pipe(
+    map(segments =>
+      createTrailerMediaIdentity(segments[0]?.path, segments[1]?.path)
+    ),
+    distinctUntilChanged(
+      (previous, current) =>
+        (previous ? trailerMediaIdentityKey(previous) : null) ===
+        (current ? trailerMediaIdentityKey(current) : null)
+    ),
+    shareReplay({ bufferSize: 1, refCount: true })
   );
+  readonly mediaIdentity = toSignal(this.identityChanges, {
+    initialValue: null,
+  });
+  readonly movieId = computed(() => this.mediaIdentity()?.id);
+  private readonly loadedIdentity = signal<TrailerMediaIdentity | null>(null);
+  readonly trailerIdentity = computed(() => {
+    const current = this.mediaIdentity();
+    const loaded = this.loadedIdentity();
+    return current &&
+      loaded &&
+      this.movieData()?.id === current.id &&
+      trailerMediaIdentityKey(current) === trailerMediaIdentityKey(loaded)
+      ? current
+      : null;
+  });
 
   constructor(
     private movieService: MovieService,
     private movieStoreService: MovieStoreService
   ) {
+    this.identityChanges
+      .pipe(
+        switchMap(identity => {
+          this.movieData.set(undefined);
+          this.loadedIdentity.set(null);
+          this.movieStoreService.movieData.set(undefined);
+          if (!identity) return EMPTY;
+          const api =
+            identity.mediaType === 'movie' ? TMDB.apiBaseMovie : TMDB.apiBaseTV;
+          return this.movieService
+            .getDataMovie<SingleMovie>(api, TMDB.apiLanguage, identity.id)
+            .pipe(
+              map(data => ({ identity, data })),
+              catchError(error => {
+                console.error('Error fetching data: ', error);
+                return EMPTY;
+              })
+            );
+        }),
+        takeUntilDestroyed()
+      )
+      .subscribe(({ identity, data }) => {
+        if (data.id !== identity.id) return;
+        this.movieData.set(data);
+        this.loadedIdentity.set(identity);
+        this.movieStoreService.movieData.set(data);
+      });
+
     effect(() => {
-      const type = this.route.snapshot.url[0].path;
-      const apiOne = type === 'movie' ? TMDB.apiBaseMovie : TMDB.apiBaseTV;
-      this.movieService
-        .getDataMovie<SingleMovie>(apiOne, TMDB.apiLanguage, this.movieId()!)
-        .subscribe(
-          data => {
-            this.movieData.set(data);
-            this.movieStoreService.movieData.set(this.movieData());
-          },
-          error => {
-            console.error('Error fetching data: ', error);
-          }
-        );
+      const identity = this.mediaIdentity();
+      if (!identity) return;
+      const apiOne =
+        identity.mediaType === 'movie' ? TMDB.apiBaseMovie : TMDB.apiBaseTV;
       this.movieService
         .getDataMovie<ReviewsResponse>(apiOne, TMDB.apiReviews, this.movieId()!)
         .subscribe(

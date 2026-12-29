@@ -1,6 +1,5 @@
 import {
   Component,
-  ChangeDetectorRef,
   computed,
   DestroyRef,
   ElementRef,
@@ -9,14 +8,15 @@ import {
   signal,
   ViewChild,
 } from '@angular/core';
-import { CommonModule, DOCUMENT } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, EMPTY, map, Subject, switchMap } from 'rxjs';
 import { TrendingService } from '../../../../services/trending.service';
 import { trigger, style, transition, animate } from '@angular/animations';
-import { Movie, VideoResult } from '../../../../interfaces/interface';
+import { Movie } from '../../../../interfaces/interface';
 import { TrailerMovieService } from '../../../../services/trailermovie.service';
-import { YouTubePlayerModule } from '@angular/youtube-player';
+import { TrailerDialogComponent } from '../../../../features/trailers/trailer-dialog.component';
+import { selectTrailer } from '../../../../features/trailers/trailer-selection';
 
 type TrailerCategory = 'today' | 'this-week' | 'on-tv' | 'in-theatres';
 type TrailerMediaType = 'movie' | 'tv';
@@ -37,25 +37,9 @@ function isTrailerMediaType(mediaType: unknown): mediaType is TrailerMediaType {
   return mediaType === 'movie' || mediaType === 'tv';
 }
 
-function selectTrailer(videos: VideoResult[]): VideoResult | undefined {
-  const youtubeVideos = videos.filter(
-    video =>
-      video.site === 'YouTube' &&
-      typeof video.key === 'string' &&
-      video.key.trim().length > 0
-  );
-  return (
-    youtubeVideos.find(
-      video => video.type === 'Trailer' && video.official === true
-    ) ??
-    youtubeVideos.find(video => video.type === 'Trailer') ??
-    youtubeVideos.find(video => video.type === 'Teaser')
-  );
-}
-
 @Component({
   selector: 'app-trailers',
-  imports: [CommonModule, YouTubePlayerModule],
+  imports: [CommonModule, TrailerDialogComponent],
   template: `
     <section
       [style.background-image]="
@@ -131,28 +115,7 @@ function selectTrailer(videos: VideoResult[]): VideoResult | undefined {
         <p class="trailer-message" role="status" aria-atomic="true">
           {{ trailerMessage() }}
         </p>
-        <dialog
-          #trailerDialog
-          class="modal-overlay"
-          [attr.aria-label]="dialogLabel()"
-          (click)="$event.target === $event.currentTarget && closeModal()"
-          (cancel)="$event.preventDefault(); closeModal()"
-          (close)="onDialogClosed()">
-          <div class="modal-content" (click)="$event.stopPropagation()">
-            <button
-              #trailerCloseButton
-              type="button"
-              class="trailer-modal-close"
-              aria-label="Close trailer"
-              autofocus
-              (click)="closeModal()">
-              &times;
-            </button>
-            <youtube-player
-              *ngIf="selectedVideoId"
-              [videoId]="selectedVideoId"></youtube-player>
-          </div>
-        </dialog>
+        <app-trailer-dialog (closed)="onTrailerClosed()" />
       </section>
     </section>
   `,
@@ -174,18 +137,12 @@ function selectTrailer(videos: VideoResult[]): VideoResult | undefined {
   ],
 })
 export class TrailersComponent implements OnInit {
-  @ViewChild('trailerDialog', { static: true })
-  private trailerDialog?: ElementRef<HTMLDialogElement>;
-  @ViewChild('trailerCloseButton', { static: true })
-  private trailerCloseButton?: ElementRef<HTMLButtonElement>;
+  @ViewChild(TrailerDialogComponent, { static: true })
+  private trailerDialog?: TrailerDialogComponent;
   @ViewChild('categoryButtons', { static: true })
   private categoryButtons?: ElementRef<HTMLElement>;
 
-  private readonly document = inject(DOCUMENT);
-  private readonly changeDetectorRef = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
-  private restoreScroll: (() => void) | null = null;
-  private modalOrigin: HTMLElement | null = null;
   private readonly categoryRequests = new Subject<TrailerCategory>();
   private readonly trailerRequests = new Subject<TrailerRequest | null>();
   private readonly trailerApiUrls: Record<TrailerMediaType, string> = {
@@ -195,37 +152,36 @@ export class TrailersComponent implements OnInit {
   apiUrlEnd = '/videos?language=en-US';
   newData = signal<TrailerItem[]>([]);
   readonly trailerMessage = signal('');
-  readonly dialogLabel = signal('Trailer player');
-  selectedVideoId: string | null = null;
   startUrl = 'https://image.tmdb.org/t/p/w1280/';
   private readonly region = 'PL';
-  private readonly categories: Record<TrailerCategory, TrailerCategoryConfig> = {
-    today: {
-      apiUrl: '/api/tmdb/movie/popular?language=en-US',
-      mediaType: 'movie',
-    },
-    'this-week': {
-      apiUrl:
-        `/api/tmdb/discover/movie?language=en-US&watch_region=${this.region}` +
-        '&with_watch_monetization_types=flatrate&sort_by=popularity.desc',
-      mediaType: 'movie',
-    },
-    'on-tv': {
-      apiUrl: '/api/tmdb/tv/on_the_air?language=en-US',
-      mediaType: 'tv',
-    },
-    'in-theatres': {
-      apiUrl: `/api/tmdb/movie/now_playing?language=en-US&region=${this.region}`,
-      mediaType: 'movie',
-    },
-  };
+  private readonly categories: Record<TrailerCategory, TrailerCategoryConfig> =
+    {
+      today: {
+        apiUrl: '/api/tmdb/movie/popular?language=en-US',
+        mediaType: 'movie',
+      },
+      'this-week': {
+        apiUrl:
+          `/api/tmdb/discover/movie?language=en-US&watch_region=${this.region}` +
+          '&with_watch_monetization_types=flatrate&sort_by=popularity.desc',
+        mediaType: 'movie',
+      },
+      'on-tv': {
+        apiUrl: '/api/tmdb/tv/on_the_air?language=en-US',
+        mediaType: 'tv',
+      },
+      'in-theatres': {
+        apiUrl: `/api/tmdb/movie/now_playing?language=en-US&region=${this.region}`,
+        mediaType: 'movie',
+      },
+    };
   activeButton: TrailerCategory = 'today';
 
   constructor(
     private trendingService: TrendingService,
     private trailerMovie: TrailerMovieService
   ) {
-    this.destroyRef.onDestroy(() => this.dismissModal(false));
+    this.destroyRef.onDestroy(() => this.onTrailerClosed());
 
     this.categoryRequests
       .pipe(
@@ -273,7 +229,9 @@ export class TrailersComponent implements OnInit {
       )
       .subscribe(({ request, video }) => {
         if (!video) {
-          this.trailerMessage.set(`No trailer is available for ${request.title}.`);
+          this.trailerMessage.set(
+            `No trailer is available for ${request.title}.`
+          );
           return;
         }
         this.openModal(video.key.trim(), request);
@@ -307,75 +265,34 @@ export class TrailersComponent implements OnInit {
   }
 
   private openModal(videoId: string, request: TrailerRequest): void {
-    const dialog = this.trailerDialog?.nativeElement;
-    if (!dialog) return;
     this.trailerMessage.set('');
-    this.dialogLabel.set(`Trailer for ${request.title}`);
-    this.selectedVideoId = videoId;
-    this.modalOrigin = request.origin;
-    try {
-      this.changeDetectorRef.detectChanges();
-      if (!dialog.open) dialog.showModal();
-    } catch (error) {
-      console.error('Error opening trailer:', error);
-      this.dismissModal(false);
+    const opened = this.trailerDialog?.open(
+      videoId,
+      `Trailer for ${request.title}`,
+      request.origin,
+      () =>
+        this.categoryButtons?.nativeElement.querySelector<HTMLButtonElement>(
+          'button[aria-pressed="true"]'
+        ) ?? null
+    );
+    if (!opened) {
       this.trailerMessage.set(
         `Could not open the trailer for ${request.title}. Please try again.`
       );
-      return;
     }
-    this.stopScrolling();
-    this.trailerCloseButton?.nativeElement.focus({ preventScroll: true });
-  }
-
-  stopScrolling(): void {
-    if (this.restoreScroll) return;
-    const style = this.document.body.style;
-    const previousOverflow = ['overflow-x', 'overflow-y'].map(property => ({
-      property,
-      value: style.getPropertyValue(property),
-      priority: style.getPropertyPriority(property),
-    }));
-    this.restoreScroll = () => {
-      for (const { property, value, priority } of previousOverflow) {
-        if (value) style.setProperty(property, value, priority);
-        else style.removeProperty(property);
-      }
-    };
-    style.setProperty('overflow', 'hidden', 'important');
   }
 
   closeModal(): void {
     this.dismissModal(true);
   }
 
-  onDialogClosed(): void {
-    if (!this.trailerDialog?.nativeElement.open && this.selectedVideoId !== null) {
-      this.closeModal();
-    }
+  onTrailerClosed(): void {
+    this.trailerRequests.next(null);
+    this.trailerMessage.set('');
   }
 
   private dismissModal(returnFocus: boolean): void {
-    const dialog = this.trailerDialog?.nativeElement;
-    const wasOpen = dialog?.open || this.selectedVideoId !== null;
-    const origin = this.modalOrigin;
-    this.modalOrigin = null;
-    this.trailerRequests.next(null);
-    this.trailerMessage.set('');
-    this.dialogLabel.set('Trailer player');
-    this.selectedVideoId = null;
-    if (dialog?.open) dialog.close();
-    const restoreScroll = this.restoreScroll;
-    this.restoreScroll = null;
-    restoreScroll?.();
-    if (returnFocus && wasOpen) {
-      if (origin?.isConnected) {
-        origin.focus({ preventScroll: true });
-        if (this.document.activeElement === origin) return;
-      }
-      this.categoryButtons?.nativeElement
-        .querySelector<HTMLButtonElement>('button[aria-pressed="true"]')
-        ?.focus({ preventScroll: true });
-    }
+    this.onTrailerClosed();
+    this.trailerDialog?.close(returnFocus);
   }
 }
